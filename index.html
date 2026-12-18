@@ -16,12 +16,15 @@
     body {
       margin: 0;
       overflow: hidden;
+      width: 100%;
+      height: 100%;
+      overscroll-behavior: none;
       background: #05080d;
       color: #f1f3d8;
       font-family: Inter, "Segoe UI", system-ui, sans-serif;
     }
     canvas { display: block; }
-    #game { width: 100vw; height: 100vh; }
+    #game { width: 100vw; height: 100vh; height: 100dvh; }
     #hud {
       position: fixed;
       inset: 0;
@@ -45,6 +48,13 @@
       letter-spacing: .22em;
       font-size: 12px;
       text-transform: uppercase;
+    }
+    .dialog .mobile-help {
+      display: none;
+      margin: 0 0 22px;
+      color: #a9c5bc;
+      font-size: 13px;
+      line-height: 1.5;
     }
     .brand strong {
       display: block;
@@ -282,9 +292,13 @@
       bottom: 18px;
       justify-content: space-between;
       pointer-events: none;
+      touch-action: none;
     }
     #stick, #lookzone, #mobileAct {
       pointer-events: auto;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
     }
     #stick {
       width: 112px;
@@ -292,6 +306,7 @@
       border: 1px solid rgba(255,255,255,.18);
       border-radius: 50%;
       background: rgba(5,14,8,.28);
+      -webkit-tap-highlight-color: transparent;
     }
     #knob {
       width: 48px;
@@ -312,6 +327,7 @@
       background: rgba(5,14,8,.72);
       color: #fffbd8;
       font-weight: 700;
+      -webkit-tap-highlight-color: transparent;
     }
     @media (max-width: 700px), (pointer: coarse) {
       #mobile { display: flex; }
@@ -321,6 +337,7 @@
         padding: 38px 24px;
       }
       .dialog p { font-size: 15px; }
+      .dialog .mobile-help { display: block; }
       #clue { bottom: 150px; left: 14px; max-width: calc(100vw - 28px); font-size: 14px; }
       #prompt { bottom: 138px; }
       #threat { top: 86px; max-width: calc(100vw - 28px); }
@@ -366,6 +383,7 @@
         <div class="objective">2. Leaf</div>
         <div class="objective">3. Sun</div>
       </div>
+      <p class="mobile-help">Phone controls: left joystick to move · swipe the right side to look · tap ACT near each relay.</p>
       <button id="begin">Enter the city</button>
     </div>
   </div>
@@ -792,9 +810,10 @@
 
       const stick=document.getElementById("stick"), knob=document.getElementById("knob");
       let stickId=null;
-      stick.addEventListener("pointerdown",e=>{stickId=e.pointerId; stick.setPointerCapture(e.pointerId);});
+      stick.addEventListener("pointerdown",e=>{e.preventDefault();stickId=e.pointerId;stick.setPointerCapture(e.pointerId);});
       stick.addEventListener("pointermove",e=>{
         if(e.pointerId!==stickId)return;
+        e.preventDefault();
         const r=stick.getBoundingClientRect();
         let dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.width/2);
         const len=Math.hypot(dx,dy),max=34;
@@ -805,13 +824,14 @@
       function resetStick(){stickId=null;knob.style.transform="";moveTouch={x:0,y:0};}
       stick.addEventListener("pointerup",resetStick);
       stick.addEventListener("pointercancel",resetStick);
-      document.getElementById("mobileAct").addEventListener("pointerdown",interact);
+      document.getElementById("mobileAct").addEventListener("pointerdown",e=>{e.preventDefault();interact();});
 
       const look=document.getElementById("lookzone");
       let lookX=null, lookY=null;
-      look.addEventListener("pointerdown",e=>{lookX=e.clientX;lookY=e.clientY;look.setPointerCapture(e.pointerId);});
+      look.addEventListener("pointerdown",e=>{e.preventDefault();lookX=e.clientX;lookY=e.clientY;look.setPointerCapture(e.pointerId);});
       look.addEventListener("pointermove",e=>{
         if(lookX===null || lookY===null)return;
+        e.preventDefault();
         player.angle+=(e.clientX-lookX)*.006;
         lookPitch=Math.max(-.6,Math.min(.6,lookPitch+(e.clientY-lookY)*.004));
         lookX=e.clientX;
