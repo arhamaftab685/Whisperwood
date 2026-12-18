@@ -1,0 +1,827 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>Nightfall City - 3D Horror Adventure</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --gold: #d9c27a;
+      --mint: #8fc7a7;
+      --ink: #0a120d;
+      --panel: rgba(7, 18, 12, .78);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      overflow: hidden;
+      background: #05080d;
+      color: #f1f3d8;
+      font-family: Inter, "Segoe UI", system-ui, sans-serif;
+    }
+    canvas { display: block; }
+    #game { width: 100vw; height: 100vh; }
+    #hud {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+    }
+    .topbar {
+      position: absolute;
+      top: 18px;
+      left: 18px;
+      right: 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+    }
+    .brand {
+      padding: 12px 18px;
+      border: 1px solid rgba(217,194,122,.32);
+      background: var(--panel);
+      backdrop-filter: blur(12px);
+      border-radius: 10px;
+      letter-spacing: .22em;
+      font-size: 12px;
+      text-transform: uppercase;
+    }
+    .brand strong {
+      display: block;
+      margin-top: 2px;
+      color: var(--gold);
+      font-family: Georgia, serif;
+      font-size: 28px;
+      letter-spacing: .04em;
+    }
+    #runes {
+      display: flex;
+      gap: 8px;
+    }
+    .rune {
+      width: 72px;
+      height: 72px;
+      display: grid;
+      place-items: center;
+      border: 1px solid rgba(217,194,122,.22);
+      border-radius: 50%;
+      background: var(--panel);
+      color: rgba(241,243,216,.28);
+      font-family: Georgia, serif;
+      font-size: 32px;
+      transition: .25s;
+    }
+    .rune.active {
+      color: #fffbd5;
+      border-color: var(--gold);
+      box-shadow: 0 0 24px rgba(217,194,122,.28);
+    }
+    #clue {
+      position: absolute;
+      left: 18px;
+      bottom: 18px;
+      max-width: 440px;
+      padding: 18px 20px;
+      border-left: 3px solid var(--gold);
+      background: var(--panel);
+      backdrop-filter: blur(12px);
+      border-radius: 4px 10px 10px 4px;
+      font-size: 16px;
+      line-height: 1.65;
+    }
+    #clue b { color: var(--gold); }
+    #threat {
+      position: absolute;
+      left: 50%;
+      top: 112px;
+      transform: translateX(-50%);
+      padding: 10px 16px;
+      border: 1px solid rgba(173,82,82,.28);
+      border-radius: 999px;
+      background: rgba(32,8,8,.72);
+      color: #e7b4a5;
+      font-size: 13px;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+      opacity: 0;
+      transition: opacity .2s;
+    }
+    #threat.show {
+      opacity: 1;
+      box-shadow: 0 0 22px rgba(180,62,62,.32);
+      animation: threatPulse .7s ease-in-out infinite alternate;
+    }
+    #escapeCompass {
+      position: absolute;
+      left: 50%;
+      top: 158px;
+      transform: translateX(-50%);
+      display: none;
+      padding: 9px 15px;
+      border: 1px solid rgba(129,211,196,.38);
+      border-radius: 999px;
+      background: rgba(10,28,31,.88);
+      color: #baf4df;
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+      box-shadow: 0 0 24px rgba(102,222,198,.16);
+    }
+    #escapeCompass.show { display: block; animation: escapePulse 1s ease-in-out infinite alternate; }
+    @keyframes escapePulse {
+      to { border-color: rgba(183,255,235,.82); box-shadow: 0 0 32px rgba(102,222,198,.32); }
+    }
+    @keyframes threatPulse {
+      to { border-color: rgba(255,75,75,.7); transform: translateX(-50%) scale(1.04); }
+    }
+    #jumpscare {
+      position: fixed;
+      z-index: 20;
+      inset: 0;
+      display: none;
+      place-items: center;
+      background: rgba(90,0,0,.62);
+      color: #fff;
+      font: 800 clamp(32px,8vw,76px)/1 Georgia, serif;
+      letter-spacing: .08em;
+      text-shadow: 0 0 30px #b80000;
+    }
+    #prompt {
+      position: absolute;
+      left: 50%;
+      bottom: 52px;
+      transform: translateX(-50%);
+      padding: 12px 18px;
+      border: 1px solid rgba(255,255,255,.18);
+      border-radius: 999px;
+      background: rgba(5,12,8,.88);
+      opacity: 0;
+      transition: opacity .15s;
+      font-size: 15px;
+      letter-spacing: .04em;
+    }
+    #prompt.show { opacity: 1; }
+    #prompt kbd {
+      display: inline-grid;
+      place-items: center;
+      min-width: 24px;
+      height: 24px;
+      margin-right: 7px;
+      border: 1px solid #c8bc83;
+      border-radius: 5px;
+      color: #fff9d7;
+    }
+    #controls {
+      position: absolute;
+      right: 18px;
+      bottom: 18px;
+      padding: 12px 16px;
+      border: 1px solid rgba(217,194,122,.22);
+      border-radius: 8px;
+      background: var(--panel);
+      color: #bac8b7;
+      font-size: 14px;
+      letter-spacing: .04em;
+    }
+    #crosshair {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 5px;
+      height: 5px;
+      transform: translate(-50%,-50%);
+      border: 1px solid rgba(255,255,220,.72);
+      border-radius: 50%;
+    }
+    #start, #win, #gameover {
+      position: fixed;
+      z-index: 10;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      text-align: center;
+      background:
+        radial-gradient(circle at 50% 42%, rgba(94,135,82,.28), transparent 28%),
+        rgba(4,10,7,.86);
+      backdrop-filter: blur(8px);
+    }
+    #win, #gameover { display: none; }
+    #gameover {
+      background:
+        radial-gradient(circle at 50% 42%, rgba(153,18,18,.24), transparent 30%),
+        rgba(10,2,3,.92);
+    }
+    #gameover .dialog {
+      border-color: rgba(210,86,86,.42);
+      box-shadow: 0 24px 90px rgba(0,0,0,.62), inset 0 1px rgba(255,180,180,.08);
+    }
+    #gameover .dialog h1 { color: #f1d2c8; }
+    .dialog {
+      width: min(760px, calc(100vw - 48px));
+      min-height: 420px;
+      padding: 56px 54px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      border: 1px solid rgba(217,194,122,.28);
+      border-radius: 18px;
+      background: rgba(5,14,9,.74);
+      box-shadow: 0 24px 90px rgba(0,0,0,.52), inset 0 1px rgba(255,255,220,.08);
+      backdrop-filter: blur(14px);
+    }
+    .dialog h1 {
+      margin: 0 0 12px;
+      color: #f5f0c9;
+      font: 700 clamp(52px,9vw,92px)/.95 Georgia, serif;
+      letter-spacing: -.04em;
+    }
+    .dialog p {
+      margin: 0 auto 24px;
+      max-width: 620px;
+      color: #bac8b7;
+      font-size: 18px;
+      line-height: 1.7;
+    }
+    .dialog .objectives {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0,1fr));
+      gap: 10px;
+      width: 100%;
+      margin: 4px 0 22px;
+    }
+    .dialog .objective {
+      padding: 11px 8px;
+      border: 1px solid rgba(217,194,122,.18);
+      border-radius: 10px;
+      background: rgba(217,194,122,.06);
+      color: #d4d8b6;
+      font-size: 12px;
+      letter-spacing: .06em;
+      text-transform: uppercase;
+    }
+    .dialog button {
+      pointer-events: auto;
+      padding: 16px 28px;
+      min-width: 220px;
+      border: 1px solid #b8ad70;
+      border-radius: 999px;
+      background: rgba(217,194,122,.12);
+      color: #fffbd8;
+      cursor: pointer;
+      font: 700 13px Inter, sans-serif;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+    #mobile {
+      display: none;
+      position: absolute;
+      left: 18px;
+      right: 18px;
+      bottom: 18px;
+      justify-content: space-between;
+      pointer-events: none;
+    }
+    #stick, #lookzone, #mobileAct {
+      pointer-events: auto;
+    }
+    #stick {
+      width: 112px;
+      height: 112px;
+      border: 1px solid rgba(255,255,255,.18);
+      border-radius: 50%;
+      background: rgba(5,14,8,.28);
+    }
+    #knob {
+      width: 48px;
+      height: 48px;
+      margin: 32px;
+      border-radius: 50%;
+      background: rgba(238,239,201,.5);
+    }
+    #lookzone { width: 46%; }
+    #mobileAct {
+      position: absolute;
+      right: 0;
+      bottom: 4px;
+      width: 72px;
+      height: 72px;
+      border: 1px solid rgba(217,194,122,.5);
+      border-radius: 50%;
+      background: rgba(5,14,8,.72);
+      color: #fffbd8;
+      font-weight: 700;
+    }
+    @media (max-width: 700px), (pointer: coarse) {
+      #mobile { display: flex; }
+      .dialog {
+        width: calc(100vw - 28px);
+        min-height: 380px;
+        padding: 38px 24px;
+      }
+      .dialog p { font-size: 15px; }
+      #clue { bottom: 150px; left: 14px; max-width: calc(100vw - 28px); font-size: 14px; }
+      #prompt { bottom: 138px; }
+      #threat { top: 86px; max-width: calc(100vw - 28px); }
+      #escapeCompass { top: 128px; max-width: calc(100vw - 28px); }
+      .topbar { top: 10px; left: 10px; right: 10px; }
+      #controls { display: none; }
+      .brand { font-size: 10px; }
+      .brand strong { font-size: 18px; }
+      .rune { width: 56px; height: 56px; font-size: 24px; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game"></canvas>
+  <div id="hud">
+    <div class="topbar">
+      <div class="brand">Nightfall City<strong>Sector Zero</strong></div>
+      <div id="runes">
+        <div class="rune" data-rune="Moon">☾</div>
+        <div class="rune" data-rune="Leaf">♧</div>
+        <div class="rune" data-rune="Sun">☼</div>
+      </div>
+    </div>
+    <div id="clue"><b>Emergency terminal</b><br>“Restore district power: Moon Relay, Leaf Substation, Sun Core. Then reach the west exit.”</div>
+    <div id="controls">W/S MOVE · A/D STRAFE · Q/R TURN · I/K LOOK UP/DOWN · SHIFT SPRINT · E ACT</div>
+    <div id="threat">The Mutant Beast is near</div>
+    <div id="escapeCompass">← WEST EXIT</div>
+    <div id="prompt"><kbd>E</kbd><span id="promptText">Awaken rune</span></div>
+    <div id="crosshair"></div>
+    <div id="mobile">
+      <div id="stick"><div id="knob"></div></div>
+      <div id="lookzone"></div>
+      <button id="mobileAct">ACT</button>
+    </div>
+  </div>
+  <div id="jumpscare">RUN</div>
+  <div id="start">
+    <div class="dialog">
+      <h1>Nightfall City</h1>
+      <p>Something is hunting in the streets. Restore the three city relays in order, then escape through the west gate before The Mutant Beast reaches you.</p>
+      <div class="objectives" aria-label="Game objectives">
+        <div class="objective">1. Moon</div>
+        <div class="objective">2. Leaf</div>
+        <div class="objective">3. Sun</div>
+      </div>
+      <button id="begin">Enter the city</button>
+    </div>
+  </div>
+  <div id="win">
+    <div class="dialog">
+      <h1>You Escaped</h1>
+      <p>The west gate closes behind you. The Mutant Beast is still somewhere in the city.</p>
+      <button id="restart">Explore again</button>
+    </div>
+  </div>
+  <div id="gameover">
+    <div class="dialog">
+      <h1>Caught</h1>
+      <p>The Mutant Beast found you in the streets. Restore the relays again and escape through the west gate.</p>
+      <button id="retry">Try again</button>
+    </div>
+  </div>
+  <script>
+    (() => {
+      "use strict";
+      const canvas = document.getElementById("game");
+      const ctx = canvas.getContext("2d");
+      const start = document.getElementById("start");
+      const win = document.getElementById("win");
+      const gameover = document.getElementById("gameover");
+      const prompt = document.getElementById("prompt");
+      const promptText = document.getElementById("promptText");
+      const runeEls = [...document.querySelectorAll(".rune")];
+      const layout = [
+        "111111111111111111111",
+        "100000000000000000001",
+        "101111101111101111101",
+        "101000101000101000101",
+        "101010101010101010101",
+        "100010100000100010001",
+        "111010111110111010111",
+        "100010000100000010001",
+        "101111110101111111101",
+        "100000010100000000001",
+        "101110010111011111111",
+        "101000000000010000001",
+        "101011111011010111101",
+        "100010001000010100001",
+        "111010101110010101111",
+        "100000100000000101001",
+        "101111101111110101101",
+        "100000100000010000001",
+        "101111111011010111101",
+        "100000000000000000001",
+        "111111111111111111111"
+      ];
+
+      const map = layout.map((row, y) => {
+        return [...row].map((cell, x) =>
+          x >= 7 && x <= 13 && y >= 7 && y <= 13 ? "0" : cell
+        ).join("");
+      }).flatMap(row => {
+        const widenedRow = [...row].map(cell => cell.repeat(2)).join("");
+        return [widenedRow, widenedRow];
+      });
+
+      const shrines = [
+        { name: "Moon", x: 20.5, y: 6.5, activated: false },
+        { name: "Leaf", x: 30.5, y: 22.5, activated: false },
+        { name: "Sun", x: 10.5, y: 30.5, activated: false }
+      ];
+      let player = { x: 20.5, y: 22.5, angle: -Math.PI / 2 };
+      let monster = { x: 34.5, y: 34.5 };
+      let sequence = [];
+      let key = {};
+      let won = false;
+      let gateOpen = false;
+      let started = false;
+      let lookPitch = 0;
+      let moveTouch = { x: 0, y: 0 };
+      let resizeTimer;
+
+      function resize() {
+        const dpr = Math.min(devicePixelRatio || 1, 1.5);
+        canvas.width = innerWidth * dpr;
+        canvas.height = innerHeight * dpr;
+        canvas.style.width = innerWidth + "px";
+        canvas.style.height = innerHeight + "px";
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+      addEventListener("resize", () => {
+        clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(resize, 100);
+      });
+      resize();
+
+      function isWall(x, y) {
+        const mx = Math.floor(x), my = Math.floor(y);
+        if (mx < 0 || my < 0 || my >= map.length || mx >= map[0].length) return true;
+        if (gateOpen && mx >= 2 && mx <= 3 && my >= 20 && my <= 21) return false;
+        return map[my][mx] === "1";
+      }
+
+      function raycast(angle) {
+        let x = player.x, y = player.y;
+        let dx = Math.cos(angle), dy = Math.sin(angle);
+        for (let d = 0; d < 48; d += .025) {
+          x = player.x + dx * d;
+          y = player.y + dy * d;
+          if (isWall(x, y)) return { d, x, y };
+        }
+        return { d: 48, x, y };
+      }
+
+      function draw() {
+        const w = innerWidth, h = innerHeight;
+        const horizon = Math.max(h * .12, Math.min(h * .88, h * (.48 - lookPitch * .55)));
+        const sky = ctx.createLinearGradient(0, 0, 0, horizon);
+        sky.addColorStop(0, "#050913");
+        sky.addColorStop(.55, "#1b2a3a");
+        sky.addColorStop(1, "#8b6d72");
+        ctx.fillStyle = sky;
+        ctx.fillRect(0, 0, w, horizon);
+        ctx.fillStyle = "#090d14";
+        const buildingWidth = Math.max(55, w / 12);
+        for (let i = 0; i < 12; i++) {
+          const buildingHeight = horizon * (.18 + ((i * 37) % 17) / 100);
+          const x = i * buildingWidth - 20;
+          ctx.fillRect(x, horizon - buildingHeight, buildingWidth - 8, buildingHeight);
+          ctx.fillStyle = i % 3 === 0 ? "#c9a76a" : "#6f94a4";
+          for (let wx = x + 12; wx < x + buildingWidth - 16; wx += 18) {
+            for (let wy = horizon - buildingHeight + 12; wy < horizon - 8; wy += 20) {
+              if ((Math.floor(wx + wy) % 5) !== 0) ctx.fillRect(wx, wy, 5, 7);
+            }
+          }
+          ctx.fillStyle = "#090d14";
+        }
+        const ground = ctx.createLinearGradient(0, horizon, 0, h);
+        ground.addColorStop(0, "#26303a");
+        ground.addColorStop(1, "#080a0d");
+        ctx.fillStyle = ground;
+        ctx.fillRect(0, horizon, w, h - horizon);
+
+        const fov = Math.PI / 3;
+        const columns = Math.min(w, 900);
+        for (let i = 0; i < columns; i++) {
+          const rayAngle = player.angle - fov / 2 + (i / columns) * fov;
+          const ray = raycast(rayAngle);
+          const corrected = ray.d * Math.cos(rayAngle - player.angle);
+          const wallH = Math.min(h * 2, h / (corrected * .68));
+          const top = horizon - wallH / 2;
+          const shade = Math.max(.18, 1 - corrected / 16);
+          ctx.fillStyle = `rgba(${28 + 36 * shade},${38 + 42 * shade},${50 + 42 * shade},1)`;
+          ctx.fillRect(i * w / columns, top, Math.ceil(w / columns) + 1, wallH);
+          ctx.fillStyle = `rgba(172,208,220,${.1 * shade})`;
+          ctx.fillRect(i * w / columns, top, Math.ceil(w / columns) + 1, 3);
+        }
+
+        drawSprites(w, h, horizon);
+        drawVignette(w, h);
+      }
+
+      function drawSprites(w, h, horizon) {
+        const fov = Math.PI / 3;
+        const sprites = shrines.map(s => ({ ...s, kind: "shrine" }))
+          .concat(
+            [{ x: 2.5, y: 20.5, kind: "gate", name: "Gate" }],
+            gateOpen ? [
+              { x: 16.5, y: 20.5, kind: "route", name: "Route" },
+              { x: 12.5, y: 20.5, kind: "route", name: "Route" },
+              { x: 8.5, y: 20.5, kind: "route", name: "Route" },
+              { x: 5.5, y: 20.5, kind: "route", name: "Route" }
+            ] : [],
+            [{ ...monster, kind: "monster", name: "Mutant Beast" }]
+          );
+        sprites.sort((a,b) => distance(a) - distance(b));
+        for (const s of sprites) {
+          const dx = s.x - player.x, dy = s.y - player.y;
+          let angle = Math.atan2(dy, dx) - player.angle;
+          while (angle > Math.PI) angle -= Math.PI * 2;
+          while (angle < -Math.PI) angle += Math.PI * 2;
+          if (Math.abs(angle) > fov * .72) continue;
+          const dist = Math.max(.2, Math.sqrt(dx*dx + dy*dy));
+          const ray = raycast(player.angle + angle);
+          if (ray.d + .15 < dist) continue;
+          const screenX = w * (.5 + angle / fov);
+          const size = Math.min(h * 1.2, h / (dist * .68));
+          if (s.kind === "gate") {
+            ctx.save();
+            ctx.translate(screenX, horizon + size * .04);
+            ctx.fillStyle = gateOpen ? "#59bfa8" : "#263427";
+            ctx.fillRect(-size*.17, -size*.62, size*.34, size*.62);
+            ctx.strokeStyle = gateOpen ? "#d4fff1" : "#8b9271";
+            ctx.lineWidth = Math.max(2, size*.018);
+            ctx.strokeRect(-size*.17, -size*.62, size*.34, size*.62);
+            if (gateOpen) {
+              ctx.fillStyle="#091417";
+              ctx.fillRect(-size*.14,-size*.57,size*.28,size*.09);
+              ctx.fillStyle="#cffff2";
+              ctx.textAlign="center";
+              ctx.textBaseline="middle";
+              ctx.font=`700 ${Math.max(10,size*.045)}px sans-serif`;
+              ctx.fillText("WEST EXIT",-size*.0,-size*.525);
+            }
+            ctx.restore();
+          } else if (s.kind === "route") {
+            ctx.save();
+            ctx.translate(screenX, horizon + size * .12);
+            ctx.shadowBlur=size*.03;
+            ctx.shadowColor="#73d6c2";
+            ctx.fillStyle="#9fe9d7";
+            ctx.beginPath();
+            ctx.moveTo(-size*.08,-size*.08);
+            ctx.lineTo(size*.08,-size*.08);
+            ctx.lineTo(size*.08,size*.08);
+            ctx.lineTo(-size*.08,size*.08);
+            ctx.closePath();
+            ctx.fill();
+            ctx.restore();
+          } else if (s.kind === "monster") {
+            ctx.save();
+            ctx.translate(screenX, horizon + size * .18);
+            ctx.shadowBlur = size * .08;
+            ctx.shadowColor = "#8b1d12";
+            ctx.fillStyle = "#17100d";
+            ctx.beginPath();
+            ctx.moveTo(-size*.14,-size*.56);
+            ctx.quadraticCurveTo(-size*.28,-size*.38,-size*.23,-size*.02);
+            ctx.quadraticCurveTo(-size*.12,size*.02,-size*.08,-size*.08);
+            ctx.quadraticCurveTo(0,size*.04,size*.08,-size*.08);
+            ctx.quadraticCurveTo(size*.12,size*.02,size*.23,-size*.02);
+            ctx.quadraticCurveTo(size*.28,-size*.38,size*.14,-size*.56);
+            ctx.fill();
+            ctx.fillStyle = "#3a1c16";
+            ctx.beginPath();
+            ctx.ellipse(0,-size*.64,size*.13,size*.16,0,0,Math.PI*2);
+            ctx.fill();
+            ctx.fillStyle = "#e9cfbd";
+            ctx.shadowBlur = size*.035;
+            ctx.shadowColor = "#ff351f";
+            ctx.beginPath();
+            ctx.ellipse(-size*.047,-size*.66,size*.028,size*.052,-.12,0,Math.PI*2);
+            ctx.ellipse(size*.047,-size*.66,size*.028,size*.052,.12,0,Math.PI*2);
+            ctx.fill();
+            ctx.fillStyle = "#160b08";
+            ctx.beginPath();
+            ctx.ellipse(0,-size*.57,size*.075,size*.10,0,0,Math.PI*2);
+            ctx.fill();
+            ctx.strokeStyle = "#d7c0a9";
+            ctx.lineWidth = Math.max(2, size*.012);
+            ctx.beginPath();
+            ctx.moveTo(-size*.11,-size*.56); ctx.lineTo(-size*.20,-size*.82);
+            ctx.moveTo(size*.11,-size*.56); ctx.lineTo(size*.20,-size*.82);
+            ctx.moveTo(-size*.13,-size*.34); ctx.lineTo(-size*.38,-size*.14);
+            ctx.moveTo(size*.13,-size*.34); ctx.lineTo(size*.38,-size*.14);
+            ctx.moveTo(-size*.08,-size*.54); ctx.lineTo(-size*.12,-size*.62);
+            ctx.moveTo(size*.08,-size*.54); ctx.lineTo(size*.12,-size*.62);
+            ctx.stroke();
+            ctx.restore();
+          } else {
+            ctx.save();
+            ctx.translate(screenX, horizon + size * .16);
+            ctx.fillStyle = "#1b252e";
+            ctx.fillRect(-size*.11, -size*.34, size*.22, size*.34);
+            ctx.fillStyle = s.activated ? "#86d8d0" : "#6b7f8a";
+            ctx.fillRect(-size*.082, -size*.28, size*.164, size*.13);
+            ctx.beginPath();
+            ctx.arc(0, -size*.42, size*.055, 0, Math.PI*2);
+            ctx.fillStyle = s.activated ? "#bdfbf1" : "#d1a55b";
+            ctx.shadowBlur = s.activated ? size*.08 : size*.025;
+            ctx.shadowColor = s.activated ? "#86d8d0" : "#d1a55b";
+            ctx.fill();
+            ctx.restore();
+          }
+        }
+      }
+
+      function drawVignette(w,h) {
+        const g = ctx.createRadialGradient(w/2,h/2,h*.15,w/2,h/2,h*.75);
+        const proximity = Math.max(0,1-Math.hypot(monster.x-player.x,monster.y-player.y)/16);
+        g.addColorStop(.55,"rgba(0,0,0,0)");
+        g.addColorStop(.78,`rgba(${20+80*proximity},${0},${2},${.16+proximity*.18})`);
+        g.addColorStop(1,`rgba(${5+35*proximity},0,${2},${.58+proximity*.3})`);
+        ctx.fillStyle=g;
+        ctx.fillRect(0,0,w,h);
+      }
+      function distance(s) {
+        return Math.hypot(s.x-player.x,s.y-player.y);
+      }
+
+      function updateMonster() {
+        if (!started || won) return;
+        const currentDistance = Math.hypot(monster.x-player.x,monster.y-player.y);
+        const threat = document.getElementById("threat");
+        threat.classList.toggle("show", currentDistance < 14);
+        threat.textContent = currentDistance < 6 ? "IT HAS YOU — RUN!" : "The Mutant Beast is hunting";
+
+        if (currentDistance < 1.16) {
+          const scare = document.getElementById("jumpscare");
+          scare.style.display="grid";
+          setTimeout(()=>scare.style.display="none",700);
+          started=false;
+          setTimeout(()=>gameover.style.display="grid",650);
+          return;
+        }
+
+        const directions = [
+          { x: 1, y: 0 }, { x: -1, y: 0 },
+          { x: 0, y: 1 }, { x: 0, y: -1 }
+        ];
+        let best = null;
+        let bestDistance = Infinity;
+        for (const direction of directions) {
+          const x = monster.x + direction.x * .5;
+          const y = monster.y + direction.y * .5;
+          if (isWall(x, y)) continue;
+          const d = Math.hypot(x-player.x,y-player.y);
+          if (d < bestDistance) {
+            bestDistance = d;
+            best = { x, y };
+          }
+        }
+        if (best) {
+          const speed = currentDistance < 10 ? .11 : .09;
+          const dx = best.x-monster.x;
+          const dy = best.y-monster.y;
+          const length = Math.hypot(dx,dy);
+          if (length > .01) {
+            monster.x += dx/length*speed;
+            monster.y += dy/length*speed;
+          }
+        }
+      }
+
+      function update() {
+        const speed = key.shift ? .19 : .15;
+        let forward = 0, strafe = 0;
+        if (key.w || key.arrowup) forward += 1;
+        if (key.s || key.arrowdown) forward -= 1;
+        if (key.a) strafe -= 1;
+        if (key.d) strafe += 1;
+        forward += moveTouch.y;
+        strafe += moveTouch.x;
+        if (key.q || key.arrowleft) player.angle -= .045;
+        if (key.r || key.arrowright) player.angle += .045;
+        if (key.i) lookPitch = Math.max(-.6, lookPitch - .012);
+        if (key.k) lookPitch = Math.min(.6, lookPitch + .012);
+        if (key.u) lookPitch *= .92;
+        if (forward || strafe) {
+          const fx = Math.cos(player.angle) * forward * speed;
+          const fy = Math.sin(player.angle) * forward * speed;
+          const rx = Math.cos(player.angle + Math.PI/2) * strafe * speed;
+          const ry = Math.sin(player.angle + Math.PI/2) * strafe * speed;
+          const nx = player.x + fx + rx, ny = player.y + fy + ry;
+          if (!isWall(nx, player.y)) player.x = nx;
+          if (!isWall(player.x, ny)) player.y = ny;
+        }
+        updateMonster();
+        if (!won && Math.hypot(player.x-2.5, player.y-20.5) < 1 && gateOpen) {
+          won = true;
+          win.style.display = "grid";
+          if (document.pointerLockElement) document.exitPointerLock();
+        }
+        updatePrompt();
+      }
+
+      function updatePrompt() {
+        const escapeCompass=document.getElementById("escapeCompass");
+        if (gateOpen) {
+          escapeCompass.classList.add("show");
+        } else {
+          escapeCompass.classList.remove("show");
+        }
+        let nearest = null, nearestD = 2.1;
+        for (const s of shrines) {
+          const d = Math.hypot(s.x-player.x,s.y-player.y);
+          if (d < nearestD) { nearestD=d; nearest=s; }
+        }
+        if (nearest) {
+          promptText.textContent = nearest.activated ? `${nearest.name} rune awakened` : `Awaken ${nearest.name} rune`;
+          prompt.classList.add("show");
+        } else {
+          prompt.classList.remove("show");
+        }
+      }
+
+      function interact() {
+        if (won) return;
+        let nearest = null, nearestD = 2.1;
+        for (const s of shrines) {
+          const d = Math.hypot(s.x-player.x,s.y-player.y);
+          if (d < nearestD) { nearestD=d; nearest=s; }
+        }
+        if (!nearest || nearest.activated) return;
+        const expected = ["Moon","Leaf","Sun"][sequence.length];
+        if (nearest.name === expected) {
+          nearest.activated=true;
+          sequence.push(nearest.name);
+          document.querySelector(`[data-rune="${nearest.name}"]`).classList.add("active");
+          if (sequence.length === 3) {
+            gateOpen=true;
+            document.getElementById("clue").innerHTML="<b>The west gate is open</b><br>Escape through the far-west gate. Sprint and keep moving.";
+          }
+        } else {
+          sequence=[];
+          shrines.forEach(s => s.activated=false);
+          document.querySelectorAll(".rune").forEach(el=>el.classList.remove("active"));
+          document.getElementById("clue").innerHTML="<b>The runes fade</b><br>Follow the inscription: Moon, Leaf, Sun.";
+        }
+      }
+
+      function loop() {
+        update();
+        draw();
+        requestAnimationFrame(loop);
+      }
+
+      addEventListener("keydown", e => {
+        key[e.key.toLowerCase()] = true;
+        if (e.key.toLowerCase() === "e" || e.key === " ") interact();
+      });
+      addEventListener("keyup", e => { key[e.key.toLowerCase()] = false; });
+      document.getElementById("begin").addEventListener("click", () => {
+        start.style.display="none";
+        started=true;
+      });
+      document.getElementById("restart").addEventListener("click", () => location.reload());
+      document.getElementById("retry").addEventListener("click", () => location.reload());
+
+      const stick=document.getElementById("stick"), knob=document.getElementById("knob");
+      let stickId=null;
+      stick.addEventListener("pointerdown",e=>{stickId=e.pointerId; stick.setPointerCapture(e.pointerId);});
+      stick.addEventListener("pointermove",e=>{
+        if(e.pointerId!==stickId)return;
+        const r=stick.getBoundingClientRect();
+        let dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.width/2);
+        const len=Math.hypot(dx,dy),max=34;
+        if(len>max){dx=dx/len*max;dy=dy/len*max;}
+        knob.style.transform=`translate(${dx}px,${dy}px)`;
+        moveTouch={x:dx/max,y:-dy/max};
+      });
+      function resetStick(){stickId=null;knob.style.transform="";moveTouch={x:0,y:0};}
+      stick.addEventListener("pointerup",resetStick);
+      stick.addEventListener("pointercancel",resetStick);
+      document.getElementById("mobileAct").addEventListener("pointerdown",interact);
+
+      const look=document.getElementById("lookzone");
+      let lookX=null, lookY=null;
+      look.addEventListener("pointerdown",e=>{lookX=e.clientX;lookY=e.clientY;look.setPointerCapture(e.pointerId);});
+      look.addEventListener("pointermove",e=>{
+        if(lookX===null || lookY===null)return;
+        player.angle+=(e.clientX-lookX)*.006;
+        lookPitch=Math.max(-.6,Math.min(.6,lookPitch+(e.clientY-lookY)*.004));
+        lookX=e.clientX;
+        lookY=e.clientY;
+      });
+      look.addEventListener("pointerup",()=>{lookX=null;lookY=null;});
+      look.addEventListener("pointercancel",()=>{lookX=null;lookY=null;});
+
+      loop();
+    })();
+  </script>
+</body>
+</html>
